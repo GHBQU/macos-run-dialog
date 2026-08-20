@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运行</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: transparent; /* 无模拟预览背景：真实桌面透过云母模糊 */
+        }
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 与参考稿一致的 Win11 云母面板（浅色） */
+        .run-dialog {
+            width: 580px;
+            background-color: rgba(248, 248, 248, 0.62);
+            -webkit-backdrop-filter: blur(18px) saturate(140%);
+            backdrop-filter: blur(18px) saturate(140%);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            margin: 8px;
+            color: #111;
+        }
+
+        /* 顶部：历史记录（参考稿行样式） */
+        .history-list {
+            padding: 8px 0;
+            max-height: 1000px; /* 实际上限由 JS 按屏幕高度设置 */
+            overflow-y: auto;
+        }
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            cursor: pointer;
+        }
+        .history-item:hover {
+            background-color: rgba(220, 220, 220, 0.45);
+        }
+        .history-item-icon {
+            width: 32px;
+            height: 32px;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .history-item-icon {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .history-item-text {
+            flex: 1;
+            font-size: 16px;
+            color: #111;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-item-history-icon {
+            width: 20px;
+            height: 20px;
+            opacity: 0.55;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 底部：输入区（参考稿样式） */
+        .input-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-top: 1px solid rgba(0, 0, 0, 0.08);
+            background-color: rgba(255, 255, 255, 0.12);
+        }
+        .input-icon {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .run-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            background: transparent;
+            font-size: 16px;
+            padding: 6px 0;
+            color: #111;
+        }
+        .run-input::placeholder {
+            color: #666;
+        }
+        .run-button {
+            padding: 7px 18px;
+            border: 1px solid rgba(0, 0, 0, 0.14);
+            background: rgba(240, 240, 240, 0.55);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            color: #111;
+        }
+        .run-button:hover {
+            background: rgba(220, 220, 220, 0.6);
+        }
+
+        /* 随系统主题切换（暗色变体） */
+        @media (prefers-color-scheme: dark) {
+            .run-dialog {
+                background-color: rgba(34, 40, 50, 0.70);
+                border-color: rgba(255, 255, 255, 0.12);
+                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+                color: #f2f2f2;
+            }
+            .history-item:hover {
+                background-color: rgba(255, 255, 255, 0.10);
+            }
+            .history-item-text {
+                color: #f2f2f2;
+            }
+            .input-area {
+                border-top-color: rgba(255, 255, 255, 0.10);
+                background-color: rgba(255, 255, 255, 0.05);
+            }
+            .run-input {
+                color: #f2f2f2;
+            }
+            .run-input::placeholder {
+                color: #9a9a9a;
+            }
+            .run-button {
+                border-color: rgba(255, 255, 255, 0.14);
+                background: rgba(255, 255, 255, 0.10);
+                color: #f2f2f2;
+            }
+            .run-button:hover {
+                background: rgba(255, 255, 255, 0.18);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="run-dialog">
+        <div class="history-list" id="historyList"></div>
+        <div class="input-area">
+            <div class="input-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24"><rect fill="#2563eb" x="2" y="4" width="20" height="16" rx="3"/><path fill="#fff" d="M6 8h12v2H6zM6 12h8v2H6z"/></svg>
+            </div>
+            <input class="run-input" id="run-input" placeholder="键入要运行的命令的名称" autocomplete="off" spellcheck="false">
+            <button class="run-button" id="btn-ok">运行</button>
+        </div>
+    </div>
+    <script>
+        (function () {
+            function post(type, value) {
+                try {
+                    window.webkit.messageHandlers.runBridge.postMessage({ type: type, value: value || '' });
+                } catch (e) {}
+            }
+            var input = document.getElementById('run-input');
+            var list = document.getElementById('historyList');
+            var allHistory = [];
+            var HIST_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7v4l5-5-5-5v4z"/></svg>';
+            var INPUT_H = 53; // 底部输入区固定高度（含上边框）
+
+            function render(items) {
+                list.innerHTML = '';
+                if (items && items.length) {
+                    items.forEach(function (cmd) { // 全部渲染，直到撑满屏幕后由滚动条承接
+                        var row = document.createElement('div');
+                        row.className = 'history-item';
+                        row.innerHTML = '<div class="history-item-text"></div><div class="history-item-history-icon">' + HIST_ICON + '</div>';
+                        row.querySelector('.history-item-text').textContent = cmd;
+                        row.title = cmd;
+                        row.addEventListener('click', function () {
+                            input.value = cmd;
+                            input.focus();
+                        });
+                        list.appendChild(row);
+                    });
+                }
+                requestResize();
+            }
+            // 输入框为空：显示全部历史；有内容：先按内容过滤历史；
+            // 历史无匹配时：把输入当作路径查询（完整目录→展示内容；不完整→在完整目录前缀里搜索）
+            // 完整文件夹路径：即使历史里有匹配，也展示文件夹内容（覆盖历史）
+            var pathTimer = null;
+            var lastHistMatches = [];
+            var pendingQueryValue = null;
+            function applyFilter() {
+                var q = input.value.trim();
+                if (!q) {
+                    pendingQueryValue = null;
+                    if (pathTimer) clearTimeout(pathTimer);
+                    render(allHistory); // 清空输入：显示全部历史
+                    return;
+                }
+                var lq = q.toLowerCase();
+                lastHistMatches = allHistory.filter(function (cmd) {
+                    return cmd.toLowerCase().indexOf(lq) !== -1;
+                });
+                if (lastHistMatches.length > 0) {
+                    render(lastHistMatches); // 历史优先显示
+                } else {
+                    render([]); // 先清空，避免残留旧列表
+                }
+                // 始终发路径查询：若是完整文件夹路径，结果回来后会覆盖历史显示
+                if (pathTimer) clearTimeout(pathTimer);
+                pendingQueryValue = input.value;
+                var query = pendingQueryValue;
+                pathTimer = setTimeout(function () { post('pathQuery', query); }, 150);
+            }
+            window.setHistory = function (items) {
+                allHistory = items || [];
+                applyFilter();
+            };
+
+            // 路径浏览结果（Swift 文件系统查询返回）
+            var FOLDER_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
+            var FILE_ICON = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6H6zm7 1.5L18.5 9H13V3.5z"/></svg>';
+            function renderPath(res) {
+                list.innerHTML = '';
+                res.items.forEach(function (name, idx) {
+                    var isDir = res.dirs && res.dirs[idx];
+                    var full = res.dir + '/' + name;
+                    var row = document.createElement('div');
+                    row.className = 'history-item';
+                    // 优先用 Finder 同款图标（Swift 返回 base64），无图标时回退到类型 SVG
+                    var b64 = res.icons && res.icons[idx];
+                    var iconHtml = b64
+                        ? '<img src="data:image/png;base64,' + b64 + '" width="26" height="26">'
+                        : (isDir ? FOLDER_ICON : FILE_ICON);
+                    row.innerHTML = '<div class="history-item-icon">' + iconHtml + '</div><div class="history-item-text"></div>';
+                    row.querySelector('.history-item-text').textContent = isDir ? name + '/' : name;
+                    row.title = full;
+                    row.addEventListener('click', function () {
+                        // 目录带尾斜杠填入：点击浏览仍能展开其内容（手动输入无斜杠路径则显示本身）
+                        input.value = isDir ? full + '/' : full;
+                        input.focus();
+                        input.dispatchEvent(new Event('input'));
+                    });
+                    list.appendChild(row);
+                });
+                requestResize();
+            }
+            window.setPathResult = function (res) {
+                if (input.value !== pendingQueryValue) return; // 过期结果忽略（输入已变化）
+                var isFullDir = res && res.kind === 'dir' && res.items && res.items.length;
+                if (isFullDir) {
+                    renderPath(res); // 完整文件夹路径：即使历史有匹配也展示其内容
+                    return;
+                }
+                if (lastHistMatches.length > 0) {
+                    return; // 历史有匹配：保持历史显示（非文件夹时不覆盖）
+                }
+                if (res && res.items && res.items.length) {
+                    renderPath(res); // 历史无匹配：显示路径查询结果（文件/部分匹配）
+                } else {
+                    render([]);
+                }
+            };
+
+            function requestResize() {
+                var panel = document.querySelector('.run-dialog');
+                // 撑满屏幕：窗口高度上限 = 屏幕可见高度 - 边距，列表滚动承接剩余条目
+                var screenVH = window.__screenVH || 1000;
+                var maxWindow = screenVH - 20;   // 与 Swift 端 clamp 上限一致
+                var maxPanel = maxWindow - 16;   // 面板两侧 8pt 边距
+                var maxList = maxPanel - INPUT_H; // 列表最多占的高度
+                if (maxList > 60) list.style.maxHeight = Math.round(maxList) + 'px';
+                var h = panel.offsetHeight;
+                post('resize', String(Math.round(Math.min(h, maxPanel) + 16)));
+            }
+            window.refreshLayout = requestResize; // Swift 注入新屏幕高度后调用
+
+            document.getElementById('btn-ok').addEventListener('click', function () { post('run', input.value); });
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') post('run', input.value);
+            });
+            input.addEventListener('input', applyFilter); // 键入时实时过滤历史
+            window.setInputValue = function (v) {
+                input.value = v;
+                input.focus();
+            };
+            window.setLastRun = function (v) {
+                input.value = v;
+                input.focus();
+                input.select();
+            };
+
+            window.addEventListener('load', function () {
+                input.focus();
+                requestResize();
+            });
+            post('getHistory'); // 请求历史记录，显示在顶部
+            requestResize();
+        })();
+    </script>
+</body>
+</html>
