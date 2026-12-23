@@ -1,5 +1,8 @@
 # 运行（macOS 仿 Windows 运行框）
 
+
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 一个 macOS 菜单栏外的「运行」对话框：按下 **⌥ Option + R** 呼出，像 Windows 的 Win+R 一样快速启动程序、打开文件/文件夹/网址，附带路径浏览与历史记录。
 
 ## 特性
@@ -42,4 +45,5 @@ open build/运行.app    # 启动（或拖入应用程序文件夹 / 加入登�
 
 ## License
 
-MIT
+本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](./LICENSE) 许可协议（SPDX: `LicenseRef-MITNC-1.0`）。
+
